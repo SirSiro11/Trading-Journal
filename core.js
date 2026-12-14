@@ -66,6 +66,8 @@ const DEFAULT_CONFIG = {
   categoryLabelOverrides: {},
   // High-Impact-News zusätzlich in der Kalender-Tagesansicht und auf der Trade-Detailseite zeigen
   newsBeiTrades: false,
+  // NEU (2026-12-14): News automatisch aus news-feed.json (GitHub-Workflow, ForexFactory) laden
+  newsAuto: true,
   // Pre-Trade-Routine der Startseite (Punkte zum täglichen Abhaken; Häkchen selbst nur lokal/pro Tag)
   routine: ["HTF-Bias notiert","News geprüft","Levels im Chart markiert","Max. 2 Trades heute","Kein Trade 15 Min vor News"]
 };
@@ -102,6 +104,7 @@ const LS_DRIVE_SEEN = "tj_driveseen_v1"; // savedAt des zuletzt gesehenen Cloud-
 const LS_BERICHT_UI = "tj_berichtui_v1"; // gemerkte Bericht-Einstellungen (Bereiche, Filter, Zeitraum, Gruppierung, Modus)
 const LS_SHOTS = "tj_shots_v1"; // gemeinsamer Bild-Speicher: jedes Screenshot-Bild liegt hier genau EINMAL, Trades/Erkenntnisse verweisen nur darauf
 const LS_NEWS = "tj_news_v1"; // importierte High-Impact-News { events, ranges, importedAt } — wird mit Backup/Drive synchronisiert (siehe NEWS weiter unten)
+const LS_NEWS_FEED = "tj_newsfeed_v1"; // NEU (2026-12-14): zuletzt geladener Auto-Feed (news-feed.json) — nur lokal, kein Sync
 const LS_NEWS_VIEW = "tj_newsview_v1"; // gemerkte Ansicht der News-Kachel: "heute" | "woche" (reine UI-Präferenz, kein Sync)
 
 // Merkt sich, dass sich Daten geändert haben (wird von allen save*()-Funktionen aufgerufen).

@@ -1,8 +1,12 @@
 /* news.js — News-Daten: Import, Zeitzonen, Speicherung (ohne Oberfläche) */
 /* =========================================================================
-   NEWS — High-Impact-Wirtschaftstermine ("3 Sterne") per Import
-   Seit 2026.09.26 kein automatischer Abruf mehr (Feed + CORS-Proxy-Kette war
-   dauerhaft unzuverlässig). Stattdessen:
+   NEWS — High-Impact-Wirtschaftstermine ("3 Sterne")
+   GEÄNDERT (2026-12-14): Wieder automatisch, aber ohne Browser-Proxys: Der GitHub-
+   Workflow "News-Feed" (.github/workflows/news-feed.yml + .github/news-feed.mjs) holt
+   alle zwei Stunden den ForexFactory-Kalender serverseitig und legt news-feed.json
+   ins Repo. Die App lädt diese Datei (gleiche Domain, kein CORS) beim Öffnen, bei
+   Rückkehr in die App und alle 30 Minuten — siehe "Auto-Feed" weiter unten.
+   Der manuelle Weg bleibt als Reserve (Investing.com-Screenshot + Claude):
      1. Screenshot vom Investing.com-Wirtschaftskalender machen
      2. Screenshot + NEWS_PROMPT (Button "Prompt kopieren") an Claude geben
      3. Claudes Antwort (enthält einen JSON-Block) im News-Dialog einfügen
@@ -247,6 +251,121 @@ function applyNewsImport(parsed){
   pruneNewsStore(store);
   saveNews();
 }
+
+/* ---------- Auto-Feed (news-feed.json) — NEU (2026-12-14) ----------
+   Regeln:
+   - Der Feed ersetzt die Tage seiner Wochen (wie ein Import) — solange "Automatisch"
+     an ist, gewinnt er also gegenüber einem manuellen Import derselben Tage.
+   - Einspielen löst KEIN markDataChanged aus: Jedes Gerät holt sich den Feed selbst.
+     Sonst würden PC und iPhone nach jedem Feed-Update gleichzeitig hochladen und sich
+     gegenseitig Konflikte melden. Die News reisen trotzdem beim nächsten normalen
+     Upload mit.
+   - Nach einem Pull (applyRemoteState) wird der zwischengespeicherte Feed erneut
+     angewendet, damit ein älterer Cloud-Stand die frischen Termine nicht überschreibt. */
+const NEWS_FEED_URL = "news-feed.json";
+const NEWS_FEED_MIN_GAP_MS = 10 * 60 * 1000; // höchstens alle 10 Minuten abrufen
+const NEWS_FEED_INTERVAL_MS = 30 * 60 * 1000; // bei offener App alle 30 Minuten
+let newsFeedLastFetch = 0;
+let newsFeedBusy = false;
+
+function newsAutoOn(){ return !STATE.config || STATE.config.newsAuto !== false; }
+
+function sanitizeNewsFeed(v){
+  if(!v || v.typ !== "journal-news-feed" || !Array.isArray(v.wochen)) return null;
+  const wochen = v.wochen.filter(w=> w && /^\d{4}-\d{2}-\d{2}$/.test(w.von) && /^\d{4}-\d{2}-\d{2}$/.test(w.bis) && w.von <= w.bis && Array.isArray(w.termine))
+    .map(w=> ({
+      von: w.von, bis: w.bis,
+      termine: w.termine.filter(e=> e && typeof e.d === "string" && typeof e.n === "string" && e.d >= w.von && e.d <= w.bis)
+        .map(e=>{
+          const ev = { d: e.d, c: String(e.c||"").slice(0,6), n: e.n.slice(0,120) };
+          if(Number.isFinite(e.ts)) ev.ts = e.ts;
+          if(e.f) ev.f = String(e.f).slice(0,20);
+          if(e.p) ev.p = String(e.p).slice(0,20);
+          return ev;
+        })
+    }));
+  if(!wochen.length) return null;
+  return { stand: v.stand || null, quelle: v.quelle || "ForexFactory", wochen };
+}
+function loadNewsFeedCache(){
+  try{ return sanitizeNewsFeed(JSON.parse(localStorage.getItem(LS_NEWS_FEED))); }catch(e){ return null; }
+}
+
+// Spielt den Feed in einen News-Speicher ein (ohne zu speichern). Liefert true bei Änderung.
+function mergeNewsFeedInto(store, feed){
+  if(!feed) return false;
+  const vorher = JSON.stringify({ e: store.events, r: store.ranges });
+  feed.wochen.forEach(w=>{
+    store.events = store.events.filter(e=> e.d < w.von || e.d > w.bis).concat(w.termine.map(e=> Object.assign({}, e)));
+    store.ranges = store.ranges.concat([[w.von, w.bis]]);
+  });
+  store.events.sort(newsSortFn);
+  store.ranges = mergeNewsRanges(store.ranges);
+  pruneNewsStore(store);
+  return JSON.stringify({ e: store.events, r: store.ranges }) !== vorher;
+}
+
+// Nach einem Pull aus der Cloud: zwischengespeicherten Feed erneut anwenden (sync.js).
+function reapplyNewsFeed(store){
+  if(!newsAutoOn()) return false;
+  return mergeNewsFeedInto(store, loadNewsFeedCache());
+}
+
+// Lädt news-feed.json und spielt sie ein. force=true ignoriert die Mindestpause.
+async function loadNewsFeed(force){
+  if(!newsAutoOn() || newsFeedBusy) return false;
+  if(!force && Date.now() - newsFeedLastFetch < NEWS_FEED_MIN_GAP_MS) return false;
+  newsFeedBusy = true;
+  newsFeedLastFetch = Date.now();
+  try{
+    const res = await fetch(NEWS_FEED_URL + "?t=" + Date.now(), { cache:"no-store" });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const feed = sanitizeNewsFeed(await res.json());
+    if(!feed) throw new Error("Ungültiges Format");
+    try{ localStorage.setItem(LS_NEWS_FEED, JSON.stringify(Object.assign({ typ:"journal-news-feed" }, feed))); }catch(e){}
+    const changed = mergeNewsFeedInto(STATE.news, feed);
+    if(changed){
+      safeSetItem(LS_NEWS, JSON.stringify(STATE.news)); // bewusst ohne markDataChanged (siehe oben)
+      refreshNewsViews();
+    }
+    return changed;
+  }catch(err){
+    console.warn("News-Feed konnte nicht geladen werden:", err.message);
+    return false;
+  }finally{
+    newsFeedBusy = false;
+  }
+}
+
+// Zeichnet News-Kachel bzw. Startseite neu, ohne die übrige Ansicht anzufassen.
+function refreshNewsViews(){
+  const body = document.getElementById("newsPanelBody");
+  if(body && typeof newsPanelBodyHtml === "function"){
+    body.innerHTML = newsPanelBodyHtml();
+    if(typeof fitNewsScroll === "function") fitNewsScroll();
+  }
+}
+
+// Stand des Auto-Feeds für Anzeigen ("Stand 14.12. 18:17") oder null
+function newsFeedStandText(){
+  const f = loadNewsFeedCache();
+  if(!f || !f.stand) return null;
+  const ts = Date.parse(f.stand);
+  if(!Number.isFinite(ts)) return null;
+  const [y,m,d] = viennaDateISO(ts).split("-");
+  return `${d}.${m}. ${viennaTimeHM(ts)}`;
+}
+
+function newsAppUnlocked(){
+  const shell = document.getElementById("appShell");
+  return !!shell && shell.style.display !== "none";
+}
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState === "visible" && newsAppUnlocked()) loadNewsFeed(false);
+});
+setInterval(()=>{
+  if(document.visibilityState === "visible" && newsAppUnlocked()) loadNewsFeed(false);
+}, NEWS_FEED_INTERVAL_MS);
 
 /* ---------- Abfragen für die Anzeige ---------- */
 function newsForDate(iso){ return STATE.news.events.filter(e=> e.d === iso); }

@@ -29,8 +29,10 @@ Ein persönliches Trading-Journal von Clemens für Live-Trades, EOD-Setups, Erke
 | Schrift | `inter-latin.woff2`, `inter-latin-ext.woff2` (Inter, lokal; `@font-face` in `app.css` Abschnitt 00) |
 | Bilder | `icon-192/512.png`, `apple-touch-icon.png`, `favicon-32.png`, `start-bg.jpg`, Strategie-PNGs |
 | `manifest.webmanifest` | PWA-Einstellungen |
+| `news-feed.json` | High-Impact-News, **automatisch erzeugt** vom Workflow „News-Feed“ — nicht von Hand bearbeiten |
+| `.github/workflows/news-feed.yml`, `.github/news-feed.mjs` | GitHub-Workflow (alle 2 h): holt ForexFactory, schreibt `news-feed.json`. Ausnahme von „keine Unterordner“, weil GitHub den Ordner vorschreibt; gehört nicht zur App |
 
-**Warum keine Unterordner:** Clemens lädt Dateien teils per GitHub-Web-Upload hoch, und der legt alles flach ab. Mit Ordnern fehlten Pfade und die App startete nicht.
+**Warum keine Unterordner (für App-Dateien):** Clemens lädt Dateien teils per GitHub-Web-Upload hoch, und der legt alles flach ab. Mit Ordnern fehlten Pfade und die App startete nicht.
 
 ## Architektur – das muss man wissen
 - **Normale `<script>`-Dateien, keine Module.** Sie teilen sich einen globalen Namensraum, und die Reihenfolge ist fest: `core → sync → news → state → start → trades → bericht → erkenntnisse → strategie → intro → musik → init → design` (`intro` und `musik` vor `init`, weil `init.js` sie beim Entsperren aufruft). Code, der schon beim Laden läuft, darf nur Funktionen aus derselben oder einer früheren Datei aufrufen.
@@ -67,12 +69,12 @@ Ein persönliches Trading-Journal von Clemens für Live-Trades, EOD-Setups, Erke
 - **Am Ende kurz auf Deutsch zusammenfassen:** was geändert wurde, welche Dateien betroffen sind, die neue Versionsnummer und was am iPhone noch zu prüfen ist.
 - **Diese Datei pflegen:** Nach jeder größeren Änderung den Abschnitt „Aktueller Stand“ unten aktualisieren und im selben Commit mitpushen.
 
-## Aktueller Stand (Version 2026.11.18b)
+## Aktueller Stand (Version 2026.12.14)
 **Was funktioniert:**
 - Live- und EOD-Listen, Kalender, Trade-Detail und Formular. Screenshots per Upload oder Link, doppelte Bilder werden nur einmal gespeichert.
 - Kategorien: anlegen, Überschriften und Werte umbenennen (wirkt auf alle Trades).
 - Bericht mit Filtern und Auswertung nach Kategorie, Erkenntnisse, Strategie-Nachschlagewerk.
-- News: manueller Import per Claude-Prompt (ein automatischer Feed-Abruf war unzuverlässig und wurde verworfen).
+- News: **automatisch** seit 2026.12.14 (siehe unten), manueller Import per Claude-Prompt (Investing.com-Screenshot) bleibt als Reserve.
 - Google-Drive-Sync mit Konfliktauflösung, PIN-Sperre, Hell/Dunkel, PWA.
 - „→ EOD“ kopiert einen Live-Trade, „→ Ins Live“ übernimmt einen EOD-Trade (optional verknüpft).
 - 2026.10.04: In den EOD-Buttons der Liste sind Pfeil und Haken jetzt SVGs, die Beschriftung sitzt per `text-box: trim-both cap alphabetic` exakt mittig.
@@ -92,7 +94,10 @@ Ein persönliches Trading-Journal von Clemens für Live-Trades, EOD-Setups, Erke
 
 - 2026.11.17: **Lo-Fi-Hintergrundmusik** (`musik.js`): komplett live erzeugt (Rhodes-Akkorde per FM, Bass, Boom-Bap-Drums mit Swing, gelegentliche Melodie, Vinyl-Knistern, Tape-Leiern, Hall, Sidechain-Pumpen), keine Audiodateien. Tonart, Tempo (70–82 BPM) und Akkordfolgen je Sitzung zufällig, Muster wechseln laufend. Regler und Mischung oben in `K`. An/Aus über den Equalizer-Knopf im Header (`#btnMusik`, Balken bewegen sich beim Spielen) oder im Modal „⚙ Einstellungen“ (Stil „Lo-Fi Beats“/„Ohne Beat“, „Neu mischen“, Lautstärke). Standard aus, je Gerät (`tj_musik_v1`). Ablauf: `MUSIK.vorbereiten()` in der Entsperr-Geste (`tryUnlock`), `MUSIK.starten()` in `startApp()` wartet selbst, bis das Intro vorbei ist, und blendet 5 s ein; im Hintergrund wird (nur bei „Pausieren“) ausgeblendet und der `AudioContext` angehalten. `audioSession.type = "ambient"` (folgt dem Stummschalter). Test ohne Lautsprecher: `MUSIK.offline(sek, {seed, stimmung, vinyl})`. 2026.11.18: Schalter „Vinyl“ (Rauschen + Knistern, eigener Bus `P.vinyl`, live umschaltbar), Einstellung `vinyl` in `tj_musik_v1`, Standard an. 2026.11.18b: **Weiterspielen im Hintergrund** (anderer Tab/Fenster, minimiert) über Einstellung `hintergrund` (Standard an, Schalter „Hintergrund: Weiterspielen/Pausieren“). Dann plant der Komponist 1,6 s statt 0,3 s voraus (`K.vorlaufHintergrund`), weil Browser Timer im Hintergrund auf ~1 s drosseln. Am iPhone hält iOS die PWA im Hintergrund trotzdem an.
 
+- 2026.12.14: **News automatisch.** Der GitHub-Workflow „News-Feed“ (Cron `17 */2 * * *`, manuell über Actions → „Run workflow“) holt `ff_calendar_thisweek.json` (+ `nextweek`, falls vorhanden) von ForexFactory, behält nur `impact: High`, wandelt Währung → Länderkürzel (USD → US …) und Dezimalpunkt → Komma, und schreibt `news-feed.json` nur bei Änderung (Commit „News-Feed aktualisiert“). Die App lädt die Datei beim Entsperren, bei Rückkehr in die App (min. 10 min Abstand) und alle 30 min (`loadNewsFeed()` in `news.js`). Regeln: Der Feed ersetzt die Tage seiner Wochen (Mo–So), auch manuell importierte. Einspielen ruft **kein** `markDataChanged` auf (sonst laden PC und iPhone gleichzeitig hoch und melden Konflikte). Der letzte Feed liegt lokal in `tj_newsfeed_v1`, und `applyRemoteState` wendet ihn nach jedem Pull erneut an (`reapplyNewsFeed`). Schalter „Automatisch aktualisieren“ im News-Dialog (`config.newsAuto`, Standard an), dazu „Jetzt aktualisieren“. Titel kommen von ForexFactory auf Englisch.
+
 **Offen / bekannt:**
+- News-Feed: Erster Lauf des Workflows nach dem Push noch prüfen (Reiter Actions). ForexFactory drosselt zu häufige Abrufe, ein einzelner fehlgeschlagener Lauf ist harmlos. Ganztägige/„Tentative“-Termine liefert der Feed mit Uhrzeit, sie erscheinen daher mit einer Zeit. Die Folgewoche gibt es erst, wenn ForexFactory sie freigibt (spätestens Sonntag).
 - Am iPhone noch prüfen (Musik): Start nach dem Entsperren/Intro, Stummschalter, Weiterlaufen nach Rückkehr in die PWA (ggf. erst nach einer Berührung), Klang über Lautsprecher und Kopfhörer.
 - Am iPhone noch prüfen (Intro): Ton nach dem Entsperren, Stummschalter, flüssige Wiedergabe (60 fps), Safe Areas in der PWA, Lesbarkeit der Texte, Match-Cut auf den Hero.
 - `intro.js` ist ~108 KB (Richtwert 80 KB, gzip ~40 KB): Trade-Daten (232 Kerzen), drei Ersatzfassungen und Test-Hilfen (`INTRO.tonOffline`, `?intro=bild:`) sind mit drin.

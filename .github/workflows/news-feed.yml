@@ -1,0 +1,41 @@
+# NEU (2026-12-14): Holt alle zwei Stunden die High-Impact-News (ForexFactory) und
+# legt sie als news-feed.json ins Repo. Die App lädt die Datei beim Öffnen.
+# Ein Commit entsteht nur, wenn sich Termine, Prognosen oder Vorwerte geändert haben.
+# Manuell starten: Reiter "Actions" → "News-Feed" → "Run workflow".
+name: News-Feed
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-feed
+  cancel-in-progress: false
+
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Feed abrufen
+        run: node .github/news-feed.mjs
+      - name: Änderung committen
+        run: |
+          git config user.name "news-feed[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news-feed.json
+          if git diff --cached --quiet; then
+            echo "Nichts zu committen."
+            exit 0
+          fi
+          git commit -m "News-Feed aktualisiert"
+          git pull --rebase --autostash origin main
+          git push

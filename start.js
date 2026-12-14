@@ -732,6 +732,10 @@ function newsPanelBodyHtml(){
   const store = STATE.news;
   const today = newsTodayISO();
   if(!store.events.length && !store.ranges.length){
+    /* GEÄNDERT (2026-12-14): Bei automatischen News erst auf den Feed warten statt zum Import aufzufordern */
+    if(newsAutoOn()) return `
+      <p style="color:var(--text-dim); font-size:13.5px; margin:0 0 12px;">Die Termine werden automatisch geladen. Falls hier länger nichts erscheint, lassen sie sich weiterhin per Screenshot importieren.</p>
+      <button type="button" class="btn btn-sm" data-newsaction="import">News-Einstellungen</button>`;
     return `
       <p style="color:var(--text-dim); font-size:13.5px; margin:0 0 12px;">Noch keine Termine importiert. Screenshot vom Investing.com-Kalender machen, mit dem Prompt an Claude geben und die Antwort hier importieren.</p>
       <button type="button" class="btn btn-sm btn-primary" data-newsaction="import">News importieren</button>`;
@@ -771,14 +775,21 @@ function newsPanelBodyHtml(){
   const lastRange = store.ranges[store.ranges.length-1];
   const maxEnd = lastRange ? lastRange[1] : null;
   let hint = "";
-  if(!end){
+  /* GEÄNDERT (2026-12-14): Mit Auto-Feed kein "bald auslaufen"-Hinweis — die nächste Woche kommt
+     von selbst (spätestens Sonntag). Fehlen Daten trotzdem, steht der Import als Reserve bereit. */
+  if(newsAutoOn()){
+    if(!end) hint = `<div class="news-hint">⚠ ${refDay === today ? "Für heute" : "Für die kommende Woche"} sind noch keine News geladen — <button type="button" class="linklike" data-newsaction="import">manuell importieren</button></div>`;
+  }else if(!end){
     hint = `<div class="news-hint">⚠ ${refDay === today ? "Für heute" : "Für die kommende Woche"} fehlen News-Daten — <button type="button" class="linklike" data-newsaction="import">jetzt importieren</button></div>`;
   }else if(end < isoAddDays(today, 2)){ // ab Donnerstag erinnern, wenn die Folgewoche fehlt
     hint = `<div class="news-hint">⏳ Daten nur bis ${formatNewsDay(end)} — <button type="button" class="linklike" data-newsaction="import">neue Termine importieren</button></div>`;
   }
   // GEÄNDERT: Termine in eigenem Scroll-Bereich — sichtbar sind die nächsten 10,
   // der Rest (auch Vergangenes darüber) ist im Feld selbst scrollbar (siehe fitNewsScroll).
-  return `<div class="news-scroll" id="newsScroll">${body}</div>` + hint + `<div class="news-foot">Quelle: Investing.com (Import)${maxEnd ? ` · Daten bis ${formatDateDE(maxEnd)}` : ""} · Zeiten in Wiener Ortszeit</div>`;
+  // GEÄNDERT (2026-12-14): Quelle je nach Modus (Auto-Feed oder Import)
+  const stand = newsAutoOn() ? newsFeedStandText() : null;
+  const quelle = stand ? `ForexFactory (automatisch, Stand ${stand})` : newsAutoOn() ? "automatisch / Import" : "Investing.com (Import)";
+  return `<div class="news-scroll" id="newsScroll">${body}</div>` + hint + `<div class="news-foot">Quelle: ${quelle}${maxEnd ? ` · Daten bis ${formatDateDE(maxEnd)}` : ""} · Zeiten in Wiener Ortszeit</div>`;
 }
 
 function renderNewsPanel(){
@@ -792,7 +803,7 @@ function renderNewsPanel(){
             <button type="button" class="subtab ${v==="heute"?"active":""}" data-newsview="heute">Heute</button>
             <button type="button" class="subtab ${v==="woche"?"active":""}" data-newsview="woche">Woche</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" data-newsaction="import" title="Termine importieren / verwalten">Import</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-newsaction="import" title="Automatik, Import und Verwaltung">${newsAutoOn() ? "Einstellungen" : "Import"}</button>
         </div>
       </div>
       <div id="newsPanelBody">${newsPanelBodyHtml()}</div>
@@ -941,12 +952,21 @@ function renderNewsModal(){
     <div class="modal">
       <div class="modal-header-row">
         <div>
-          <h2>High-Impact-News importieren</h2>
-          <div class="modal-sub">3-Sterne-Termine aus dem Investing.com-Wirtschaftskalender — per Screenshot und Claude.</div>
+          <h2>High-Impact-News</h2>
+          <div class="modal-sub">Automatisch von ForexFactory — oder manuell aus dem Investing.com-Kalender per Screenshot und Claude.</div>
         </div>
         <button type="button" class="icon-btn" id="newsCloseBtn" title="Schließen" aria-label="Schließen">✕</button>
       </div>
 
+      <div class="field-group">
+        <label class="dialog-check" style="display:flex; gap:10px; align-items:flex-start; cursor:pointer;">
+          <input type="checkbox" id="newsAutoCheck" ${newsAutoOn() ? "checked" : ""} style="margin-top:3px;">
+          <span>Automatisch aktualisieren<br><span style="font-size:12px; color:var(--text-faint);">${newsFeedAutoInfoHtml()}</span></span>
+        </label>
+        ${newsAutoOn() ? `<button type="button" class="btn btn-sm" id="newsFeedNowBtn" style="margin-top:8px;">Jetzt aktualisieren</button>` : ""}
+      </div>
+
+      <div class="fg-label" style="margin-top:4px;">${newsAutoOn() ? "Manueller Import (Reserve)" : "Manueller Import"}</div>
       <ol class="news-steps">
         <li>Im <a href="${NEWS_CALENDAR_URL}" target="_blank" rel="noopener">Investing.com-Kalender</a> Filter „Wichtigkeit: 3 Sterne“ setzen, gewünschten Zeitraum wählen und Screenshots machen.</li>
         <li><button type="button" class="btn btn-sm" id="newsCopyPromptBtn">Prompt kopieren</button> und zusammen mit den Screenshots an Claude schicken.</li>
@@ -987,6 +1007,16 @@ function renderNewsModal(){
     </div>
   </div>`;
   wireNewsModal();
+}
+
+// NEU (2026-12-14): Statuszeile zum Auto-Feed im News-Dialog
+function newsFeedAutoInfoHtml(){
+  if(!newsAutoOn()) return "Aus — Termine kommen nur noch über den manuellen Import.";
+  const f = loadNewsFeedCache();
+  const stand = newsFeedStandText();
+  if(!f) return "High-Impact-Termine von ForexFactory, alle zwei Stunden aktualisiert. Noch kein Feed geladen.";
+  const wochen = f.wochen.map(w=> `${formatDateDE(w.von).slice(0,6)}–${formatDateDE(w.bis).slice(0,6)}`).join(", ");
+  return `High-Impact-Termine von ForexFactory, alle zwei Stunden aktualisiert. Stand ${escHtml(stand || "?")} · Wochen ${escHtml(wochen)} · Überschreibt manuell importierte Tage derselben Wochen.`;
 }
 
 function updateNewsPreview(){
@@ -1041,6 +1071,28 @@ function wireNewsModal(){
     const reader = new FileReader();
     reader.onload = ()=> setText(String(reader.result || ""));
     reader.readAsText(file);
+  });
+
+  // NEU (2026-12-14): Auto-Feed an/aus und sofort abrufen
+  document.getElementById("newsAutoCheck").addEventListener("change", async (e)=>{
+    STATE.config.newsAuto = e.target.checked;
+    saveConfig();
+    if(STATE.config.newsAuto){
+      const changed = await loadNewsFeed(true);
+      if(changed) saveNews(); // bewusste Nutzeraktion — darf synchronisiert werden
+    }
+    renderNewsModal();
+  });
+  const feedNowBtn = document.getElementById("newsFeedNowBtn");
+  if(feedNowBtn) feedNowBtn.addEventListener("click", async ()=>{
+    feedNowBtn.disabled = true;
+    feedNowBtn.textContent = "Lädt …";
+    const changed = await loadNewsFeed(true);
+    if(changed) saveNews();
+    const ok = !!loadNewsFeedCache();
+    if(!document.getElementById("newsBackdrop")) return;
+    renderNewsModal();
+    toast(changed ? "News aktualisiert." : ok ? "News sind auf dem neuesten Stand." : "Der News-Feed ist noch nicht verfügbar.");
   });
 
   document.getElementById("newsBeiTradesCheck").addEventListener("change", (e)=>{

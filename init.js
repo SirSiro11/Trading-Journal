@@ -44,6 +44,7 @@ function startApp(){
     }
     render();
     gdrivePull();
+    loadNewsFeed(true); // NEU (2026-12-14): aktuelle News aus news-feed.json (GitHub-Workflow)
     if(mitIntro){ try{ INTRO.starten(); }catch(e){ console.warn("Intro konnte nicht starten", e); } }
     try{ if(typeof MUSIK !== "undefined") MUSIK.starten(); }catch(e){ console.warn("Musik konnte nicht starten", e); } // NEU (2026-11-17): wartet selbst aufs Intro
   }, 460);

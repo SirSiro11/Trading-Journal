@@ -49,6 +49,9 @@ function applyRemoteState(remote){
   STATE.dayConfirmations = Array.isArray(remote.dayConfirmations) ? remote.dayConfirmations : [];
   // Cloud-Stand eines noch nicht aktualisierten Geräts hat kein "news"-Feld — dann lokale News behalten.
   if(remote.news && Array.isArray(remote.news.events)) STATE.news = pruneNewsStore(sanitizeNewsStore(remote.news));
+  /* GEÄNDERT (2026-12-14): Auto-Feed erneut anwenden — der Cloud-Stand kann ältere News haben.
+     Löst bewusst keinen Upload aus (Regel: ein Pull darf nie einen Push auslösen). */
+  reapplyNewsFeed(STATE.news);
   const cloudHadAltlasten = backtestRemovedCount > 0 || strukturRemovedCount > 0;
   persistLocalData(); // Trades + Erkenntnisse + Bild-Speicher gemeinsam
   safeSetItem(LS_CONFIG, JSON.stringify(STATE.config));

@@ -893,10 +893,14 @@ table.breakdown td.num{text-align:right; font-family:var(--mono); font-variant-n
 .news-row:last-child{border-bottom:none;}
 .news-row-past{opacity:.45;}
 .news-time{flex:0 0 46px; font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:13px; font-weight:600; color:var(--text-dim); padding-top:1px;}
-.news-flag{flex:0 0 20px; font-size:15px; line-height:1.3;}
 .news-body{flex:1; min-width:0;}
 .news-title{font-size:14.5px; font-weight:600; color:var(--text);}
-.news-country{color:var(--text-faint); font-weight:600; font-size:11px; letter-spacing:.02em; margin-left:7px;}
+/* GEÄNDERT (2026-12-15): Flagge (SVG) + Währung vor dem Titel statt Emoji-Spalte und Länderkürzel */
+.flag{display:inline-block; flex:0 0 auto; width:18px; height:12px; border-radius:2.5px; overflow:hidden; box-shadow:0 0 0 .5px rgba(0,0,0,.22); vertical-align:middle;}
+.flag svg{display:block; width:100%; height:100%;}
+.flag-none{box-shadow:none; width:auto; height:auto; font-size:12px; line-height:1;}
+[data-theme="dark"] .flag{box-shadow:0 0 0 .5px rgba(255,255,255,.25);}
+.news-cur{display:inline-flex; align-items:center; gap:5px; min-width:57px; margin-right:6px; font-size:11px; font-weight:700; letter-spacing:.03em; color:var(--text-dim); vertical-align:middle; position:relative; top:-1px; font-variant-numeric:tabular-nums;}
 .news-meta{color:var(--text-faint); font-size:12.5px; margin-top:2px;}
 .news-head{margin-bottom:14px; gap:10px; flex-wrap:wrap;}
 .news-row-next .news-time{color:var(--accent);}
@@ -965,6 +969,7 @@ table.breakdown td.num{text-align:right; font-family:var(--mono); font-variant-n
 .start-sess .sesstl-cap{display:none;}
 .start-next{display:flex; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--separator); font-size:13px; color:var(--text-dim);}
 .start-next-flag{font-size:17px; line-height:1;}
+.start-next .news-cur{min-width:0; margin-right:0; color:inherit;} /* NEU (2026-12-15) */
 .start-next-txt{flex:1; min-width:0;}
 .start-next-txt b{color:var(--text); font-weight:600;}
 .start-next .news-next{margin:0; flex:0 0 auto;}

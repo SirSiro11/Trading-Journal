@@ -344,6 +344,9 @@ function refreshNewsViews(){
     body.innerHTML = newsPanelBodyHtml();
     if(typeof fitNewsScroll === "function") fitNewsScroll();
   }
+  // GEÄNDERT (2026-12-15): auch die Zeile „nächster Termin“ in der Session-Karte sofort erneuern
+  const sess = document.getElementById("startSessCard");
+  if(sess && typeof renderStartSessionCard === "function") sess.outerHTML = renderStartSessionCard();
 }
 
 // Stand des Auto-Feeds für Anzeigen ("Stand 14.12. 18:17") oder null

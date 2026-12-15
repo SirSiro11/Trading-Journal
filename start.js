@@ -328,7 +328,7 @@ function renderStartSessionCard(){
     const sameTime = newsForDate(newsTodayISO()).filter(e=> e.ts === nextEv.ts).length;
     const mins = Math.round((nextEv.ts - now) / 60000);
     const inTxt = mins <= 0 ? "jetzt" : mins < 60 ? `in ${mins} Min` : `in ${Math.floor(mins/60)} h ${String(mins%60).padStart(2,"0")} Min`;
-    nextHtml = `<span class="start-next-flag">${newsFlag(nextEv.c)}</span>
+    nextHtml = `<span class="start-next-flag">${newsCurrencyTag(nextEv.c)}</span>
       <div class="start-next-txt"><b>${escHtml(nextEv.n)}</b>${sameTime>1?` +${sameTime-1}`:""} um ${viennaTimeHM(nextEv.ts)}</div>
       <span class="news-next">${inTxt}</span>`;
   }else{
@@ -674,13 +674,64 @@ function renderStart(){
 /* ---------- News-Kachel (Startseite) ---------- */
 // loadNewsView/saveNewsView → news.js (werden schon beim Anlegen von STATE gebraucht)
 
-// Flagge aus Währung (USD …) oder Länderkürzel (US, DE, EU …). Zweistellige Kürzel werden
-// direkt in Flaggen-Emoji umgewandelt (Windows zeigt dafür nur die Buchstaben — passt trotzdem).
+/* GEÄNDERT (2026-12-15): Flaggen als kleine SVG-Grafiken statt Emoji — Windows zeigt
+   Flaggen-Emoji nur als Buchstaben. Dazu die Währung (USD, EUR …), damit sofort klar ist,
+   welches Forex-Paar der Termin betrifft. Gezeichnet im Format 3:2 (viewBox 30×20). */
+const NEWS_CURRENCY = { US:"USD", EU:"EUR", DE:"EUR", FR:"EUR", IT:"EUR", ES:"EUR", GB:"GBP", UK:"GBP",
+  JP:"JPY", CH:"CHF", AU:"AUD", NZ:"NZD", CA:"CAD", CN:"CNY" };
+const NEWS_CURRENCY_LAND = { USD:"US", EUR:"EU", GBP:"GB", JPY:"JP", CHF:"CH", AUD:"AU", NZD:"NZ", CAD:"CA", CNY:"CN" };
+function newsLand(c){ c = String(c||"").toUpperCase(); return NEWS_CURRENCY_LAND[c] || (c === "UK" ? "GB" : c); }
+function newsCurrency(c){ c = String(c||"").toUpperCase(); return NEWS_CURRENCY_LAND[c] ? c : (NEWS_CURRENCY[c] || c); }
+
+// Fünfzackiger Stern als Polygon-Punkte
+function flagStar(cx, cy, r, rot){
+  const pts = [];
+  for(let i=0;i<10;i++){
+    const a = (rot||0) + Math.PI * i / 5 - Math.PI/2;
+    const rr = i % 2 ? r * 0.4 : r;
+    pts.push((cx + rr*Math.cos(a)).toFixed(2) + "," + (cy + rr*Math.sin(a)).toFixed(2));
+  }
+  return pts.join(" ");
+}
+// Union Jack (auch für die Ecke von AU/NZ)
+const FLAG_UJ = `<rect width="30" height="20" fill="#012169"/><path d="M0,0L30,20M30,0L0,20" stroke="#fff" stroke-width="4"/><path d="M0,0L30,20M30,0L0,20" stroke="#C8102E" stroke-width="1.4"/><path d="M15,0V20M0,10H30" stroke="#fff" stroke-width="6"/><path d="M15,0V20M0,10H30" stroke="#C8102E" stroke-width="3.4"/>`;
+const FLAG_UJ_ECKE = `<svg x="0" y="0" width="15" height="10" viewBox="0 0 30 20">${FLAG_UJ}</svg>`;
+const NEWS_FLAG_SVG = {
+  US: (()=>{
+    let s = `<rect width="30" height="20" fill="#fff"/>`;
+    for(let i=0;i<13;i+=2) s += `<rect y="${(i*20/13).toFixed(2)}" width="30" height="${(20/13).toFixed(2)}" fill="#B22234"/>`;
+    s += `<rect width="12" height="10.77" fill="#3C3B6E"/>`;
+    for(let r=0;r<4;r++) for(let k=0;k<5;k++) s += `<circle cx="${1.4+k*2.3}" cy="${1.5+r*2.5}" r=".55" fill="#fff"/>`;
+    return s;
+  })(),
+  EU: (()=>{
+    let s = `<rect width="30" height="20" fill="#003399"/>`;
+    for(let i=0;i<12;i++){ const a = i*Math.PI/6; s += `<polygon points="${flagStar(15+6*Math.sin(a), 10-6*Math.cos(a), 1.1)}" fill="#FFCC00"/>`; }
+    return s;
+  })(),
+  GB: FLAG_UJ,
+  JP: `<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>`,
+  CH: `<rect width="30" height="20" fill="#DA291C"/><path d="M13,4h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#fff"/>`,
+  AU: `<rect width="30" height="20" fill="#012169"/>${FLAG_UJ_ECKE}<polygon points="${flagStar(7.5,15,2.4)}" fill="#fff"/><polygon points="${flagStar(22.5,16.5,1.3)}" fill="#fff"/><polygon points="${flagStar(19.5,8.5,1.3)}" fill="#fff"/><polygon points="${flagStar(22.5,4,1.3)}" fill="#fff"/><polygon points="${flagStar(25.8,7.5,1.3)}" fill="#fff"/><polygon points="${flagStar(24.2,10.8,.7)}" fill="#fff"/>`,
+  NZ: `<rect width="30" height="20" fill="#012169"/>${FLAG_UJ_ECKE}${[[22.5,16.5],[19.5,8.5],[22.5,4],[25.5,7.5]].map(([x,y])=>`<polygon points="${flagStar(x,y,1.7)}" fill="#fff"/><polygon points="${flagStar(x,y,1.15)}" fill="#C8102E"/>`).join("")}`,
+  CA: `<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#D80621"/><rect x="22.5" width="7.5" height="20" fill="#D80621"/><path d="M15,3.6l1.2,2.3l1.4-.7l-.5,3.1l1.9-1.6l.4,1.1l1.7-.3l-.6,1.8l.8,.4l-3.2,2.6l.4,1.2l-3,-.4l.1,3.3h-1.2l.1-3.3l-3,.4l.4-1.2l-3.2-2.6l.8-.4l-.6-1.8l1.7,.3l.4-1.1l1.9,1.6l-.5-3.1l1.4,.7z" fill="#D80621"/>`,
+  CN: `<rect width="30" height="20" fill="#EE1C25"/><polygon points="${flagStar(5,5,3)}" fill="#FFFF00"/>${[[10,2],[12,4],[12,7],[10,9]].map(([x,y])=>`<polygon points="${flagStar(x,y,1)}" fill="#FFFF00"/>`).join("")}`,
+  DE: `<rect width="30" height="6.67" fill="#000"/><rect y="6.67" width="30" height="6.67" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/>`,
+  FR: `<rect width="10" height="20" fill="#0055A4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#EF4135"/>`,
+  IT: `<rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE2B37"/>`,
+  ES: `<rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/>`
+};
+// Flagge als SVG (oder 🌐 für unbekannte Kürzel wie "ALL")
 function newsFlag(c){
-  if(NEWS_COUNTRY_FLAG[c]) return NEWS_COUNTRY_FLAG[c];
-  const code = c === "UK" ? "GB" : c;
-  if(/^[A-Z]{2}$/.test(code)) return String.fromCodePoint(...[...code].map(ch=> 0x1F1E6 + ch.charCodeAt(0) - 65));
-  return "🌐";
+  const land = newsLand(c);
+  const inner = NEWS_FLAG_SVG[land];
+  if(!inner) return `<span class="flag flag-none" aria-hidden="true">🌐</span>`;
+  return `<span class="flag" role="img" aria-label="${escAttr(land)}"><svg viewBox="0 0 30 20" preserveAspectRatio="none" aria-hidden="true">${inner}</svg></span>`;
+}
+// Plakette "Flagge + Währung", z. B. [🇺🇸 USD]
+function newsCurrencyTag(c){
+  const cur = newsCurrency(c);
+  return `<span class="news-cur" title="${escAttr(newsLand(c))}">${newsFlag(c)}${escHtml(cur || "–")}</span>`;
 }
 
 // Eine Terminzeile. opts.compact = ohne Prognose/Vorher; opts.nextTs = Zeitstempel des nächsten Termins
@@ -699,9 +750,8 @@ function newsRowHtml(e, opts){
   return `
     <div class="news-row${past ? " news-row-past" : ""}${isNext ? " news-row-next" : ""}${opts.compact ? " news-row-compact" : ""}">
       <div class="news-time">${time}</div>
-      <div class="news-flag">${newsFlag(e.c)}</div>
       <div class="news-body">
-        <div class="news-title">${escHtml(e.n)}<span class="news-country">${escHtml(e.c)}</span>${soon}</div>
+        <div class="news-title">${newsCurrencyTag(e.c)}${escHtml(e.n)}${soon}</div>
         ${meta ? `<div class="news-meta">${meta}</div>` : ""}
       </div>
     </div>`;

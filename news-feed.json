@@ -2,7 +2,7 @@
  "typ": "journal-news-feed",
  "version": 1,
  "quelle": "ForexFactory",
- "stand": "2026-12-15T14:59:36.411Z",
+ "stand": "2026-12-16T18:57:11.978Z",
  "wochen": [
   {
    "von": "2026-12-14",
@@ -93,7 +93,7 @@
      "d": "2026-12-17",
      "c": "AU",
      "n": "Employment Change",
-     "f": "23,0K",
+     "f": "21,5K",
      "p": "-43,5K"
     },
     {

@@ -2,7 +2,7 @@
  "typ": "journal-news-feed",
  "version": 1,
  "quelle": "ForexFactory",
- "stand": "2026-12-16T18:57:11.978Z",
+ "stand": "2026-12-18T08:17:22.381Z",
  "wochen": [
   {
    "von": "2026-12-14",
@@ -147,7 +147,7 @@
      "n": "ECB Press Conference"
     },
     {
-     "ts": 1797564600000,
+     "ts": 1797562380000,
      "d": "2026-12-18",
      "c": "JP",
      "n": "BOJ Policy Rate",
@@ -155,7 +155,7 @@
      "p": "<1,25%"
     },
     {
-     "ts": 1797564600000,
+     "ts": 1797562380000,
      "d": "2026-12-18",
      "c": "JP",
      "n": "Monetary Policy Statement"

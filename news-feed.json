@@ -2,7 +2,7 @@
  "typ": "journal-news-feed",
  "version": 1,
  "quelle": "ForexFactory",
- "stand": "2026-12-20T12:19:01.725Z",
+ "stand": "2026-12-24T08:53:16.415Z",
  "wochen": [
   {
    "von": "2026-12-21",
@@ -33,7 +33,7 @@
      "p": "4,3%"
     },
     {
-     "ts": 1798074300000,
+     "ts": 1798083840000,
      "d": "2026-12-24",
      "c": "JP",
      "n": "BOJ Gov Ueda Speaks"
